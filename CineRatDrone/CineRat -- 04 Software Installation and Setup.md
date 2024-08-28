@@ -1,66 +1,28 @@
-I'll start with RPi setup, then FC installation, then RC setup, then Groundstation.
+Goal of this page is to setup the flight controller, companion computer, and
+the ground station.
+
 ONLY UBUNTU 22.04 SUPPORTED.
-
-## Raspberry Pi installation
-
-Just flash the latest image of Racebian from https://surfdrive.surf.nl/files/index.php/s/kndkZOelKWptZtV as normal (image is generated from https://github.com/tblaha/racebian). It provides most software packages necessary to interface with UART and Wifi. However, it doesn't include the custom software to relay optitrack data yet; we'll have to install that manually for now. The concept is to make the Raspberry-pi as stateless as possible, that means that you should never have to login to it and do stuff. Everything should be automated from scripts of the ground-station laptop.
-
-Everything below is lifted from the [README.md](README.md). There are some additional cool features in the repo like seamlessly cross-compiling c-make projects using docker, and deploying them on the PI using rsync. This can probably also be used to deploy simulink applications on the PI in case the native mechanisms somehow don't work (zero 2W does not seem officially supported).
-
-### Flash image 
-
-For instance, if your SD card is `/dev/mmcblk1`
-```shell
-sudo umount /dev/mmcblk1*
-sudo dd bs=4M if=<path/to/the/image.img> of=/dev/mmcblk1 status=progress
-```
-
-### Configure Wifi Access Point
-
-Re-insert the SD card into your Laptop, then change the configuration of the wifi access point at `/etc/hostapd/hostapd.conf`:
-```
-channel=11 # or 9, or 10. results in better performance in our typical environment
-
-ssid=<change accespoint name to whatever you like>
-```
-
-Then unmount the SD card and boot the PI. You can connect to the Wifi with password `betaflight`. 
-
-### SSH Access to the pi
-
-Just do `ssh pi@10.0.0.1` with password `pi`. In normal operation this shouldnt be needed.
-
-If you need to pi to have internet access (for instance to install additional packages), you'll need to enable forwarding through your laptop with a script in the racebian repo, that you need to run on your laptop (see [README.md](README.md)):
-
-```bash
-cd racebian
-sudo make install-pi-tools
-sudo pi-routing-up 10.0.0.1
-```
-
-
-## Ground Station installation
-
-The ground-station is a serial of commandline tools that use an Optitrack Client to receive data from the Optitrack Motive computer via LAN, process it (coordinate frames, frequency, filtering, velocity calculation, logging, ...) and send it to the pi. It also includes a utility to then forward it from the pi to the flight controller.
-
-Recently, there have been efforts to make a single-source Optitrack Client for multiple transport- and application-layer protocols (ROS, Paparazzi). This client (github.com/tudelft/UnifiedOptitrackClients) is used here as well.
-
-Install all of the above by following the README at https://github.com/tudelft/indiflight_groundstation.  
-
-
 
 ## INDIflight configurator
 
-I made a few changes to the configurator to support the new logging fields, the new uart interface and (in the future) a new INDI configuration page.
+Our fork of the Betaflight configurator. Supports configuring the new modes in
+Indiflight and adapted the visualisation to the new coordinate frames.
 
-Download from https://github.com/tblaha/indiflight-configurator/tags. Use the .deb for Ubuntu, and the .apk for Android. Windows/MAC untested.
+Caveats: INDI page doesnt work yet; loading firmware online doesnt work
+
+
+### Installation
+
+Download the latest `.deb` package from <https://github.com/tudelft/indiflight-configurator/releases> and install with 
 
 ```shell
-sudo dpkg -i path/to/package.deb
+sudo dpkg -i indiflight-configurator_*amd64.deb
 ```
 
+Android and Windows untested.
 
-## Flashing INDIflight
+
+## INDIflight installation and setup
 
 INDIflight firmware provides:
 - INDI controller, similar to paparazzi
@@ -70,65 +32,54 @@ INDIflight firmware provides:
 - Provides uplink/downlink interface via UART, using a custom high-speed protocol github.com/tblaha/pi-protocol 
 	- existing interface MSP didn't seem fast or flexible enough, so something clean and standalone was made. However, it would have been better to use Alessandro's UART protocol which is similarly fast, but also supports a checksum to flag broken data.
 	- #todo This could still be done with relatively little effort.
-- in near future: EKF for state estimation. Current state estimation is inaccurate for attitude for trajectories with non-zero acceleration DC component. PI observer for velocity and position is also inaccurate sometimes.
+- EKF for state estimation, which is more accurate.
 
 **However, this is still very experimental software. Make sure your disarm switch works and take appropriate safety measures. Most of the decade-long development of the PID logic in Betaflight has been thrown out the window and with it likely some robustness in edge-cases.**
 
-There isn't yet a nice build system. You will have to build manually (sounds worse than it is). ( #todo: we can probably adapt betaflight's cloud build system). 
-
-Prepare your computer
-```shell
-sudo apt install make build-essential gcc-arm-none-eabi binutils-arm-none-eabi tmux
-```
+There is no "Load Online" firmware for now. Building works with docker on a 
+local machine.
 
 Download the code from `git@github.com:tudelft/indiflight.git`
 ```shell
 git clone -b indi --recurse-submodules -j8 git@github.com:tudelft/indiflight.git
 ```
 
-### Build
+Now do the steps listed in the `README.md` to flash.
 
-The build arguments (ie. which components should be compiled into the firmware) should be saved in `./make/local.mk`, this file is personal (and gitignored) and should be tailored to your flight controller set-up. For the MATEKSYS H743 SLIM V3, it should contain:
-```shell
-### Basic config
-TARGET = STM32H743
-EXTRA_FLAGS = -D'BUILD_KEY=4880cd41e59e44642e41c3f6344b3993' -D'RELEASE_NAME=4.4.2' -D'BOARD_NAME=MATEKH743' -D'MANUFACTURER_ID=MTKS' -DCLOUD_BUILD -DUSE_GYRO -DUSE_GYRO_SPI_ICM42605 -DUSE_GYRO_SPI_ICM42688P -DUSE_GYRO_SPI_MPU6000 -DUSE_GYRO_SPI_MPU6500 -DUSE_ACC -DUSE_ACC_SPI_ICM42605 -DUSE_ACC_SPI_ICM42688P -DUSE_ACC_SPI_MPU6000 -DUSE_ACC_SPI_MPU6500 -DUSE_DSHOT -DUSE_GPS -DUSE_LED_STRIP -DUSE_MAX7456 -DUSE_OSD -DUSE_OSD_HD -DUSE_OSD_SD -DUSE_PINIO -DUSE_BLACKBOX -DUSE_SDCARD -DUSE_SERIALRX -DUSE_SERIALRX_SBUS -DUSE_SERIALRX_CRSF -DUSE_TELEMETRY -DUSE_TELEMETRY_SMARTPORT
-
-# indi config:
-EXTRA_FLAGS += -DUSE_INDI -DUSE_OMEGA_DOT_FEEDBACK
-EXTRA_FLAGS += -DUSE_INDI_PROFILE_CINERAT
-
-### Extra Options
-# telemetry config:
-EXTRA_FLAGS += -DUSE_TELEMETRY_PI -DPI_STATS -DPI_USE_PRINT_MSGS -DUSE_GPS_PI
-# higher level controllers
-EXTRA_FLAGS += -DUSE_POS_CTL -DUSE_VEL_CTL
-```
-
-Now, you can just build with the command `make` from the root of the indiflight repository.
 
 ### Flash
 
-#### Betaflight/INDIflight configurator -- USB on Ground Station Laptop
-Go to the firmware flasher, click "Load Firmware (Local)" and grab the compiled `./obj/indiflight_5.0.0_STM32H743.hex`. This should work like flashing any other version of betaflight.
+As described in that `README`, the first flash should be done with the 
+configurator using the the `erase` option.
+
+Subsequently, you can flash without the configurator
+#### Commandline -- via USB connected on ground station laptop
+- Connect FC to your laptop via USB
+- Run `docker run --privileged -v ./:/indiflight indiflight dfu_flash` in indiflight repo
 
 #### Commandline -- via USB on Raspberry PI
 - Connect FC to Raspberry via USB
 - Connect to the raspberry pi wifi with your laptop
-- Run `make remote_flash_dfu` from indiflight repo
+- Run `docker run --privileged -v ./:/indiflight indiflight remote_flash_dfu` in indiflight repo
 
 #### Commandline -- via SWD
 Flashing over SWD is faster and more convenient. Also it doesn't require any USB.
-- Ensure that the raspberry pi has been connected to the SWD interface of the flight controller
+- Ensure that the raspberry pi has been connected to the SWD interface of the flight controller [[CineRat -- 03 Hardware build instructions#Raspberry Pi Zero 2W]]
 - Connect to the raspberry pi wifi with your laptop
-- Run `make remote_flash_swd` from the indiflight repo
+- Run `docker run --privileged -v ./:/indiflight indiflight dfu_swd` in indiflight repo
+
 
 
 ### INDIflight setup
 
-For the MATEK743 on the CineRat, you can just load the file [BTFL_cli_20240314_MATEKH743_CineRat.txt](CineRatSTL/BTFL_cli_20240314_MATEKH743_CineRat.txt "ALT TEXT") in the `Presets` tab of the configurator, after loading the "Custom defaults" if prompted. If you are not prompted when connecting the configurator, click "Reset Settings" in the Setup page before loading in the preset file, just to be sure. This should make your quad identical to my quad.
+On first connect to the Indiflight Configurator, do NOT load any custom defaults, if prompted.
+You should see that nothing works, and no available ports are displayed. That's fine.
 
-For verification and for configuring other flight controllers, here are some screenshots:
+For the MATEK743 on the CineRat, you can just load the file [MTKS_CineRat_profile.txt](../blob/main/Documentation/Drones/CineRat/MTKS_CineRat_profile.txt "ALT TEXT") in the `Presets` tab of the configurator.
+
+Here are some explanations to some settings, although if the settings are not 
+exactly the same as yours, that's also fine. This section was written a while
+ago.
 
 #### Ports
 [[Images/01_Port.png|image]]
@@ -149,15 +100,13 @@ Stage 2 guard time 0.5 is pretty low, but i'd like to be more safe than sorry.
 #### PID tuning
 A couple of parameters here also affect INDIflight:
 - PID Profile
-	- Throttle and Motor Settings
-		- Motor Output Limit
-		- Thrust Linearization
-		[[Images/05_PID.png|image]]
+	- has no effect, unless using the `LEGACY_PID` flight mode
 - Rateprofile Settings
 	- All are relevant, if flying in acro mode. None are relevant in any other mode.
 	- Set to taste, otherwise leave Betaflight default ("actual" rates)
 - Filter Settings
-	- All are relevant for INDI flight. I'm using quite low cutoff values for now, feel free to experiment
+	- All non-d-term settings are relevant for INDI flight. I'm using quite low cutoff values for now, feel free to experiment
+	- all other settings have effect only if using the `LEGACY_PID` flight mode
 		[[Images/06_Filter.png|image]]
 
 #### INDI
@@ -188,7 +137,8 @@ Logging above 500Hz may be spotty. You can try reducing the load by de-selecting
 
 See list of known-good SD cards in [[CineRat -- 02 Parts List and 3D prints]] and instructions at [[#Optional -- INDIflight blackbox for logs]].
 
-## RC remote setup
+
+### RC remote setup
 
 Only covering EdgeTX remote with FrSky R-XSR receiver here:
 
@@ -205,10 +155,61 @@ If you connected and enabled smartport telemetry, make sure you have bound your 
 [[Images/RC_05_Display.png|image]]
 
 
+
+## Raspberry Pi installation
+
+Just flash the latest image of Racebian from https://surfdrive.surf.nl/files/index.php/s/kndkZOelKWptZtV as normal (image is generated from https://github.com/tudelft/racebian). It provides most software packages necessary to interface with UART and Wifi. However, it doesn't include the custom software to relay optitrack data yet; we'll have to install that manually for now. The concept is to make the Raspberry-pi as stateless as possible, that means that you should never have to login to it and do stuff. Everything should be automated from scripts of the ground-station laptop.
+
+Everything below is lifted from the [README.md](README.md). There are some additional cool features in the repo like seamlessly cross-compiling c-make projects using docker, and deploying them on the PI using rsync. This can probably also be used to deploy simulink applications on the PI in case the native mechanisms somehow don't work (zero 2W does not seem officially supported).
+
+### Flash image 
+
+!!!BE CAREFUL TO NOT ACCEDENTALLY WIPE ANOTHER SD CARD!!!
+
+For instance, if your SD card is `/dev/mmcblk0`.
+```shell
+sudo umount /dev/mmcblk0*
+sudo dd bs=4M if=<path/to/the/image.img> of=/dev/mmcblk0 status=progress
+```
+
+### Configure Wifi Access Point
+
+Re-insert the SD card into your Laptop, then change the configuration of the wifi access point at `/etc/hostapd/hostapd.conf`:
+```
+channel=11 # or 9, or 10. results in better performance in our typical environment
+
+ssid=<change accespoint name to whatever you like>
+```
+
+Then unmount the SD card and boot the PI. You can connect to the Wifi with password `betaflight`. 
+
+### SSH Access to the pi
+
+Just do `ssh pi@10.0.0.1` with password `pi`. In normal operation this shouldnt be needed.
+
+If you need to pi to have internet access (for instance to install additional packages), you'll need to enable forwarding through your laptop with a script in the racebian repo, that you need to run on your laptop (see [README.md](README.md)):
+
+```bash
+cd racebian
+sudo make install-pi-tools
+sudo pi-routing-up 10.0.0.1
+```
+
+
+## Ground Station installation
+
+The ground-station is a serial of commandline tools that use an Optitrack Client to receive data from the Optitrack Motive computer via LAN, process it (coordinate frames, frequency, filtering, velocity calculation, logging, ...) and send it to the pi. It also includes a utility to then forward it from the pi to the flight controller.
+
+Read the `README` at <https://github.com/tudelft/indiflightSupport/tree/main/Groundstation>
+
+In general clone `https://github.com/tudelft/indiflightSupport` because there
+are more useful tools for simulation and log analysis.
+
+
 ## Optional -- INDIflight blackbox for logs
 
 To see the new fields in the right units, better attitude visualization and more, get the fork of blackbox viewer (Ubuntu only tested):
-https://github.com/tblaha/blackbox-log-viewer/releases/tag/v3.7.0-indi2
+<https://github.com/tudelft/blackbox-log-viewer/releases/>
 
 ```shell
 sudo dpkg -i path/to/package.deb
@@ -228,4 +229,4 @@ This is also the procedure adopted in the [[CineRat -- 05 Flying Instructions an
 
 If you have a USB connection from the Flight Controller to the Raspberry Pi, then there is a script to automate points 3.3. through 3.5. which has fixed corruption issues for us completely. 
 
-Check the readme of `indiflight_groundstation` and [[CineRat -- 05 Flying Instructions and Checklists#After-flight checklist -- USB connection available]] 
+Check the readme of `indiflightSupport` and [[CineRat -- 05 Flying Instructions and Checklists#After-flight checklist -- USB connection available]] 

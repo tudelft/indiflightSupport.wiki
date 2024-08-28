@@ -134,7 +134,7 @@ Potentially re-run (parts of) "At cyberzoo checklist" if GPS shown unavailable i
 - [ ] make sure all RC switches are in the up position (ie safe position)
 - [ ] if you have a USB connection between FC and Raspberry PI, then you can wirelessly syncronize logs like this:
 	- ~~[ ] In Configurator, go to Blackbox tab and then click "Activate Mass Storage Device Mode"~~ usually not needed
-	- [ ] open a terminal in the `indiflight_groundstation` and run `./log_downloader/get_logs.sh -r /dev/sda1 ./logfilesMIRROR`
+	- [ ] open a terminal in the `indiflightSupport/LogAnalysis` repo and run `./log_downloader/get_logs.sh /dev/sda1 ./logfilesMIRROR`
 	**WARNING. This will SYNCHRONIZE the contents of the SD card EXACTLY. This means that if the SD is empty or some logfiles have been corrupted, then `./logfilesMIRROR` will also be empty or corrupted. My recommendation is to rename and move the relevant logs elsewhere immediately.**
 	- [ ] If SWD is available, this should restart the FC into normal mode again, once the transfer is complete or failed. If you dont have it, "-r" (reset) can be omitted.
 

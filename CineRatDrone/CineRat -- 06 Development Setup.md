@@ -1,3 +1,11 @@
+
+## Simulation
+
+Indiflight multicopter software in the loop and hardwware in the loop
+simulations are available at <https://github.com/tudelft/indiflightSupport>
+
+
+
 ## Raspberry Pi cross compiler
 
 A cross compilation toolchain has been tested and works quite nicely for deploying applications on the raspberry pi. Building on the raspberry pi is super annoying, because it takes long, your have to copy over the source files, the pi becomes stateful (which version did i build now? Did it have my latest changes? Why doesn't it build on the PI, am I missing libraries?).
@@ -12,7 +20,7 @@ The work flow is:
 	- Cross-compiles the application using CMake and moves the result into `build-aarch64-linux-gnu` in the current directory
 	- (optional) deploys the application onto the raspberry PI. Require wifi connection to the pi
 
-Instructions on how to do this is described on https://github.com/tblaha/racebian#deploy-cmake-applications-on-the-pi
+Instructions on how to do this is described on <https://github.com/tudelft/indiflightSupport/tree/main/Groundstation/Cross-Compiler>
 
 
 ## VS Code setup
