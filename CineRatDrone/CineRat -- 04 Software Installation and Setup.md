@@ -29,7 +29,7 @@ INDIflight firmware provides:
 - Position/Velocity controller for multirotors
 	- Estimation of pos/vel fuses IMU and Optitrack is done with a simple PI observer; quite handwavy.
 	- Note: This mode could probably also be implemented with the standard PID controllers (bypassing the new INDI controller), but as of yet, it only works with INDI attitude/thrust control because it allows tracking a body-acceleration setpoint.
-- Provides uplink/downlink interface via UART, using a custom high-speed protocol github.com/tblaha/pi-protocol 
+- Provides uplink/downlink interface via UART, using a custom high-speed protocol github.com/tudelft/pi-protocol 
 	- existing interface MSP didn't seem fast or flexible enough, so something clean and standalone was made. However, it would have been better to use Alessandro's UART protocol which is similarly fast, but also supports a checksum to flag broken data.
 	- #todo This could still be done with relatively little effort.
 - EKF for state estimation, which is more accurate.

@@ -45,6 +45,6 @@ Optional
 The indiflight repository, as downloaded in [[CineRat -- 04 Software Installation and Setup]], also contains VScode tasks and launch configurations to facilitate debugging of indiflight as it runs on the FC hardware. This enables setting break-points, inspecting variables, and even a periodic live-readout of any global variable.
 Of course, this only works if the SWD interfaces has been wired and the Development Laptop is connected to the raspberry pi via wifi. Open the INDIflight repo using VSCode (make sure the extensions above are installed), and then run the "Cortex OpenOCD" launch configuration from the Debug panel (CTRL+SHIFT+D)
 
-More info at https://github.com/tblaha/racebian/blob/main/README_SWD.md
+More info at https://github.com/tudelft/racebian/blob/main/README_SWD.md
 
 #todo 
